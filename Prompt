@@ -1,0 +1,269 @@
+You are an expert Chrome Extension developer. Build me a complete, production-ready Chrome Extension MVP called “Blur Before Share”.
+
+Goal:
+Create a simple local-only privacy extension that lets users blur or blackout sensitive parts of any webpage before taking screenshots or sharing their screen. The extension should work with Manifest V3, require no backend, no login, and no external API.
+
+Business idea:
+Users pay $1 lifetime unlock later, but for this MVP make the extension fully functional. Include a clean place in the code where I can later add ExtensionPay, Gumroad, Stripe, or license-key gating. Do not actually require payment for the MVP.
+
+Core user flow:
+1. User installs extension.
+2. User visits any webpage.
+3. User clicks the extension icon.
+4. A popup appears with buttons:
+   - Start Blur Mode
+   - Start Blackout Mode
+   - Clear All Marks
+   - Download Screenshot
+   - Toggle Toolbar
+5. When user chooses Blur Mode or Blackout Mode, inject an overlay toolbar into the current page.
+6. User can drag rectangles over sensitive information.
+7. Rectangles stay fixed visually over the page.
+8. Blur rectangles should blur content underneath.
+9. Blackout rectangles should cover content with a solid dark block.
+10. User can remove individual rectangles.
+11. User can clear all rectangles.
+12. User can download the visible screenshot with the marks included.
+13. Everything must run locally. No data leaves the browser.
+
+Tech requirements:
+- Chrome Extension Manifest V3.
+- Vanilla JavaScript, HTML, and CSS only.
+- No React.
+- No build step.
+- No npm required.
+- No external CDN.
+- No external images.
+- Must be loadable through chrome://extensions using “Load unpacked”.
+- Use chrome.storage.local for saving basic preferences.
+- Use chrome.tabs.captureVisibleTab for screenshot capture.
+- Use chrome.downloads.download to save the screenshot.
+- Use chrome.scripting.executeScript if needed.
+- Use content scripts for the overlay drawing tool.
+- Keep permissions minimal.
+
+Required file structure:
+blur-before-share/
+  manifest.json
+  popup.html
+  popup.css
+  popup.js
+  background.js
+  content.js
+  content.css
+  icons/
+    icon16.png
+    icon32.png
+    icon48.png
+    icon128.png
+  README.md
+
+If you cannot generate actual PNG icons, create a simple SVG-based icon approach or explain exactly how to create placeholder icons. But the final extension should not break if icons are missing. Prefer creating inline SVG files if easier, and adjust manifest accordingly if Chrome accepts them. If PNG icons are required, tell me clearly.
+
+Manifest requirements:
+- manifest_version: 3
+- name: “Blur Before Share”
+- description: “Blur or blackout sensitive information before screenshots and screen sharing.”
+- version: “1.0.0”
+- permissions:
+  - activeTab
+  - scripting
+  - storage
+  - downloads
+- host_permissions should be avoided unless truly needed.
+- action should point to popup.html.
+- background should use service_worker: background.js.
+- content scripts can be injected dynamically from popup.js, or declared if needed. Choose the cleaner approach.
+
+Popup UI requirements:
+- Clean, modern, compact UI.
+- Size around 320px wide.
+- Include app title: “Blur Before Share”
+- Include short subtitle: “Hide private info before screenshots.”
+- Buttons:
+  1. Blur Mode
+  2. Blackout Mode
+  3. Clear All
+  4. Download Screenshot
+  5. Help / Shortcuts
+- Include status message area.
+- Include small privacy text: “Local-only. Nothing is uploaded.”
+- Include a disabled/future monetization section:
+  “Pro: $1 lifetime unlock coming soon”
+  But do not block functionality yet.
+
+Overlay toolbar requirements:
+When activated on a page, show a floating toolbar at the top-right with:
+- Current mode: Blur or Blackout
+- Buttons:
+  - Blur
+  - Blackout
+  - Clear
+  - Hide Toolbar
+  - Done
+- Keyboard shortcuts:
+  - B = blur mode
+  - X = blackout mode
+  - Esc = exit drawing mode
+  - Delete/Backspace = delete selected rectangle
+  - Ctrl/Cmd + Z = undo last rectangle
+- Toolbar should be visually clean and should not interfere too much with the page.
+- Toolbar must have very high z-index.
+- Toolbar should be draggable if possible. If too much, keep it fixed top-right.
+
+Drawing behavior:
+- When user is in Blur or Blackout mode, cursor should become crosshair.
+- User clicks and drags to draw a rectangle.
+- While dragging, show a preview rectangle.
+- On mouseup, create the final rectangle.
+- Final rectangles should be movable if possible.
+- Minimum rectangle size: ignore if width or height below 8px.
+- Each rectangle should show a small “×” delete button on hover.
+- Clicking a rectangle selects it.
+- Selected rectangle should have a visible outline.
+- User should be able to delete selected rectangle with Delete/Backspace.
+- Undo should remove the most recent rectangle.
+
+Blur implementation:
+- Use CSS backdrop-filter: blur(8px).
+- Include -webkit-backdrop-filter: blur(8px).
+- Add a semi-transparent frosted overlay so blur is visible.
+- Fallback: if backdrop-filter is unsupported, use a semi-transparent gray overlay and show a note in the README.
+
+Blackout implementation:
+- Solid dark rectangle.
+- Optional slight border radius.
+- No text visible underneath.
+
+Important positioning details:
+- Rectangles should align with viewport coordinates.
+- Use position: fixed so the marks stay over the visible screen.
+- If the user scrolls, the marks remain in viewport position. This is acceptable for screen sharing and screenshots.
+- Do not try to persist marks across page reload for MVP.
+- Do not modify the actual webpage content.
+- Do not store private page data.
+
+Screenshot behavior:
+- Popup button “Download Screenshot” should capture the visible tab with current overlays included.
+- It should save as:
+  blur-before-share-YYYY-MM-DD-HH-MM-SS.png
+- If capture fails, show a user-friendly error.
+- Include a fallback message:
+  “You can also use your normal screenshot tool while the blur boxes are visible.”
+
+Architecture:
+- popup.js communicates with the active tab content script.
+- If content script is not injected yet, inject content.js and content.css.
+- Then send messages like:
+  { type: "BBS_SET_MODE", mode: "blur" }
+  { type: "BBS_SET_MODE", mode: "blackout" }
+  { type: "BBS_CLEAR_ALL" }
+  { type: "BBS_TOGGLE_TOOLBAR" }
+  { type: "BBS_DOWNLOAD_SCREENSHOT" }
+- background.js handles screenshot capture because content scripts cannot directly call chrome.tabs.captureVisibleTab.
+- content.js handles overlay, toolbar, drawing, selection, deletion, undo, and keyboard shortcuts.
+- popup.js handles UI button clicks and status messages.
+
+Robustness requirements:
+- Extension should not inject duplicate toolbars if user clicks multiple times.
+- It should work on normal websites.
+- It may not work on chrome:// pages, Chrome Web Store pages, browser internal pages, or restricted pages. Show a friendly message.
+- Must handle errors from chrome.runtime.lastError.
+- Must not crash if the current tab is invalid.
+- Must not request broad permissions unnecessarily.
+- Must avoid polluting the page global scope as much as possible.
+- Prefix all CSS classes and IDs with bbs- to avoid conflicts.
+- Use one root container with id “bbs-root”.
+- Use Shadow DOM if possible to avoid CSS conflicts. If Shadow DOM makes screenshot capture or styling harder, use prefixed CSS instead. Pick the most reliable implementation.
+
+Visual design:
+- Minimal, premium-feeling interface.
+- White popup background.
+- Rounded cards/buttons.
+- Subtle shadows.
+- Good spacing.
+- Dark text.
+- Blue or purple accent.
+- Buttons should have hover states.
+- Overlay toolbar should look professional, not like a debugging tool.
+
+README.md must include:
+1. What the extension does.
+2. How to install locally:
+   - Open chrome://extensions
+   - Enable Developer Mode
+   - Click Load unpacked
+   - Select the blur-before-share folder
+3. How to use.
+4. Keyboard shortcuts.
+5. Limitations.
+6. Privacy statement:
+   - No tracking
+   - No analytics
+   - No data collection
+   - No uploads
+   - Everything happens locally
+7. Future monetization note:
+   - Chrome Web Store native paid extensions are not the simple path.
+   - Recommended approach: publish free with limited use, then use ExtensionPay/Gumroad/Stripe license unlock.
+8. Suggested Chrome Web Store title, description, and keywords.
+
+Future monetization preparation:
+Add a file or section in popup.js like:
+
+const PRO_CONFIG = {
+  enabled: false,
+  provider: "none",
+  price: "$1 lifetime",
+  freeLimit: null
+};
+
+Do not enforce payment yet.
+
+But structure code so later I can change:
+PRO_CONFIG.enabled = true
+and add a check like:
+- free users can create 3 rectangles per page
+- paid users have unlimited rectangles and screenshot download
+
+Do not implement real payment unless you can do it without breaking MVP. Instead, add clear TODO comments:
+- TODO: integrate ExtensionPay here
+- TODO: check paid status here
+- TODO: open payment page here
+
+Deliverables:
+Generate the full code for every file.
+Do not give partial snippets.
+Do not say “the rest is similar.”
+Do not skip CSS.
+Do not skip README.
+Do not skip error handling.
+Do not skip install instructions.
+Do not use pseudocode.
+After generating files, include a final checklist:
+- Files created
+- How to run
+- How to test
+- Common issues
+- Next monetization step
+
+Testing checklist:
+Tell me how to test:
+1. Load extension unpacked.
+2. Open a normal website.
+3. Click extension.
+4. Start Blur Mode.
+5. Draw a blur rectangle.
+6. Switch to Blackout Mode.
+7. Draw a blackout rectangle.
+8. Delete one rectangle.
+9. Clear all.
+10. Draw again.
+11. Download screenshot.
+12. Confirm screenshot includes the marks.
+13. Try on restricted page and confirm friendly error.
+
+Quality bar:
+Write the code like a senior engineer creating a small sellable MVP.
+Prioritize reliability and simplicity over fancy features.
+The final result should be something I can zip and submit to Chrome Web Store after adding icons and store assets.
